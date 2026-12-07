@@ -40,6 +40,7 @@ export default function MedicationsScreen() {
         emptyMessage={error ?? 'Todavía no hay medicamentos.'}
         items={(data ?? []).map((m) => ({
           id: String(m.id),
+          tone: m.status?.kind === 'low' || m.status?.kind === 'short' ? ('late' as const) : undefined,
           title: m.activo ? m.nombre : `${m.nombre} (suspendido)`,
           subtitle: [`Stock: ${m.stock_actual} ${m.unidad}`, describeStatus(m.status)].filter(Boolean).join(' · '),
           onPress: () => router.push({ pathname: '/medicamento', params: { id: m.id } }),

@@ -1,41 +1,17 @@
-import type { SQLiteDatabase } from 'expo-sqlite';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button } from '@/components/atoms';
-import { EmptyState, ListItem, ObservationField } from '@/components/molecules';
+import { EmptyState, ObservationField } from '@/components/molecules';
 import { FormTemplate } from '@/components/templates';
 import { Spacing } from '@/constants/theme';
-import { listPendingTakes, listTakesOfDay, recordTake, undoTake, type ScheduledTake, type TakeState } from '@/db';
-import { localDate, localDateTime, weekDay } from '@/features/medications/logic';
-import { groupTakes } from '@/features/medications/today';
-import { addDays } from '@/features/medications/treatment';
+import { recordTake, undoTake, type TakeState } from '@/db';
+import { loadToday, type Take } from '@/features/medications/load-today';
+import { localDateTime } from '@/features/medications/logic';
+import { TakeItem } from '@/features/medications/take-item';
 import { useFocusQuery } from '@/hooks/use-focus-query';
 
-/** Hasta dónde se buscan tomas sin registrar. */
-const DAYS_BACK = 30;
-
-type Take = ScheduledTake & { date: string };
-
-async function loadToday(db: SQLiteDatabase) {
-  const now = new Date();
-  const today = localDate(now);
-  const previous = Array.from({ length: DAYS_BACK }, (_, i) => {
-    const date = addDays(today, -(i + 1));
-    return { date, day: weekDay(new Date(`${date}T12:00`)) };
-  });
-  const takes: Take[] = [
-    ...(await listPendingTakes(db, previous)),
-    ...(await listTakesOfDay(db, today, weekDay(now))).map((t) => ({ ...t, date: today })),
-  ];
-  return { today, ...groupTakes(takes, localDateTime(now)) };
-}
-
-function describe(take: Take) {
-  if (take.estado === 'dada') return '✅ Dada';
-  if (take.estado === 'omitida') return `❌ ${take.motivo ?? 'Omitida'}`;
-  return take.estado === 'pospuesta' ? '🕒 Pospuesta' : 'Sin registrar';
-}
+const STATUS: Partial<Record<TakeState, string>> = { dada: 'Dada', pospuesta: 'Pospuesta' };
 
 export default function TakesScreen() {
   const { db, data, error, reload } = useFocusQuery(loadToday);
@@ -69,15 +45,20 @@ export default function TakesScreen() {
       }),
     );
 
-  function renderTake(take: Take) {
+  function renderTake(take: Take, late: boolean) {
     const key = `${take.horario_id}-${take.date}`;
     const isToday = take.date === data!.today;
-    const day = isToday ? '' : `${take.date.slice(8)}/${take.date.slice(5, 7)} · `;
+    // Rojo para lo que no se dio a tiempo: atrasada u omitida.
+    const tone = take.estado === 'dada' ? 'done' : take.estado === 'omitida' || late ? 'late' : 'waiting';
     return (
       <View key={key} style={styles.take}>
-        <ListItem
-          title={`${day}${take.hora} · ${take.nombre}`}
-          subtitle={`${take.dosis_toma} ${take.unidad} · ${describe(take)}`}
+        <TakeItem
+          hour={take.hora}
+          date={isToday ? undefined : `${take.date.slice(8)}/${take.date.slice(5, 7)}`}
+          name={take.nombre}
+          dose={`${take.dosis_toma} ${take.unidad}`}
+          status={take.estado === 'omitida' ? (take.motivo ?? 'Omitida') : take.estado ? STATUS[take.estado] : undefined}
+          tone={tone}
           onPress={() => {
             setSelected(selected === key ? null : key);
             setNote('');
@@ -99,7 +80,7 @@ export default function TakesScreen() {
   }
 
   const sections = [
-    { title: '⚠️ Atrasadas', takes: data?.late ?? [] },
+    { title: 'Atrasadas', takes: data?.late ?? [], late: true },
     { title: 'Más tarde', takes: data?.later ?? [] },
     { title: 'Ya registradas hoy', takes: data?.done ?? [] },
   ].filter((s) => s.takes.length > 0);
@@ -111,7 +92,7 @@ export default function TakesScreen() {
       {sections.map((section) => (
         <View key={section.title} style={styles.section}>
           <AppText variant="subtitle">{section.title}</AppText>
-          {section.takes.map(renderTake)}
+          {section.takes.map((take) => renderTake(take, !!section.late))}
         </View>
       ))}
     </FormTemplate>

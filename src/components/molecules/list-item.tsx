@@ -11,12 +11,19 @@ export type ListItemProps = {
   /** Contenido a la derecha, por ejemplo un botón. */
   trailing?: ReactNode;
   onPress?: () => void;
+  /** Colorea el elemento según su estado. El subtítulo tiene que decirlo también. */
+  tone?: 'late' | 'waiting' | 'done';
 };
 
-export function ListItem({ title, subtitle, trailing, onPress }: ListItemProps) {
+export function ListItem({ title, subtitle, trailing, onPress, tone }: ListItemProps) {
   const theme = useTheme();
   return (
-    <View style={[styles.item, { backgroundColor: theme.surface }]}>
+    <View
+      style={[
+        styles.item,
+        { backgroundColor: theme.surface },
+        tone && [styles.toned, { backgroundColor: theme[`${tone}Soft`], borderLeftColor: theme[tone] }],
+      ]}>
       {/* El área táctil no envuelve a `trailing`, para no anidar botones. */}
       <Pressable
         accessibilityRole={onPress ? 'button' : undefined}
@@ -43,6 +50,7 @@ const styles = StyleSheet.create({
     padding: Spacing.sm,
     borderRadius: Radius.md,
   },
+  toned: { borderLeftWidth: 8 },
   content: {
     flex: 1,
     minHeight: TouchTarget,

@@ -8,11 +8,26 @@ import { AuthProvider, LoginScreen, useAuth } from '@/features/auth';
 import { SyncProvider } from '@/features/sync';
 import type { Session } from '@/services/google-auth';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useTheme } from '@/hooks/use-theme';
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
+  const base = colorScheme === 'dark' ? DarkTheme : DefaultTheme;
+  const theme = useTheme();
+  // Los encabezados de navegación usan la misma paleta que las pantallas.
+  const navigationTheme = {
+    ...base,
+    colors: {
+      ...base.colors,
+      primary: theme.primary,
+      background: theme.background,
+      card: theme.background,
+      text: theme.text,
+      border: theme.surface,
+    },
+  };
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+    <ThemeProvider value={navigationTheme}>
       <AuthProvider>
         <AppNavigator />
       </AuthProvider>
@@ -44,10 +59,8 @@ function AccountNavigator({ session }: { session: Session }) {
     <SQLiteProvider databaseName={databaseNameFor(googleId)} options={DATABASE_OPTIONS} onInit={initialize}>
       <SyncProvider googleId={googleId}>
         <Stack>
-          <Stack.Screen name="index" options={{ title: 'NonApp' }} />
+          <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Inicio' }} />
           <Stack.Screen name="ficha" options={{ title: 'Ficha' }} />
-          <Stack.Screen name="tomas" options={{ title: 'Tomas de hoy' }} />
-          <Stack.Screen name="medicamentos" options={{ title: 'Medicamentos' }} />
           <Stack.Screen name="medicamento" options={{ title: 'Medicamento' }} />
           <Stack.Screen name="editar-medicamento" options={{ title: 'Medicamento' }} />
           <Stack.Screen name="stock" options={{ title: 'Stock' }} />

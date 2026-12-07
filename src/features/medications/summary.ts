@@ -13,6 +13,6 @@ export async function loadWithStatus(db: SQLiteDatabase) {
 
 export function describeStatus(status: StockStatus) {
   if (status?.kind === 'finished') return 'Tratamiento terminado';
-  if (status?.kind === 'short') return `⚠️ No alcanza: faltan ${status.missing}`;
-  return status?.kind === 'low' ? '⚠️ Queda poco' : null;
+  if (status?.kind === 'short') return `No alcanza: faltan ${status.missing}`;
+  return status?.kind === 'low' ? 'Queda poco' : null;
 }
