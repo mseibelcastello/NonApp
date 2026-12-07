@@ -21,21 +21,22 @@ export function Select({ label, options, selected, onSelect }: SelectProps) {
   return (
     <View style={styles.group}>
       <AppText variant="small" color="textSecondary">{label}</AppText>
-      <Button title={`${current?.label ?? 'Elegir'}  ▾`} variant="secondary" onPress={() => setOpen(true)} />
+      <Button title={`${current?.label ?? 'Elegir'} ▾`} variant="secondary" onPress={() => setOpen(true)} />
       {open ? (
         <Modal animationType="slide" onRequestClose={() => setOpen(false)}>
           <ScrollView style={{ backgroundColor: theme.background }} contentContainerStyle={styles.list}>
             <AppText variant="subtitle">{label}</AppText>
             {options.map((option) => (
-              <Button
-                key={option.value}
-                title={option.label}
-                variant={option.value === selected ? 'primary' : 'secondary'}
-                onPress={() => {
-                  onSelect(option.value);
-                  setOpen(false);
-                }}
-              />
+              <View key={option.value}>
+                <Button
+                  title={option.label}
+                  variant={option.value === selected ? 'primary' : 'secondary'}
+                  onPress={() => {
+                    onSelect(option.value);
+                    setOpen(false);
+                  }}
+                />
+              </View>
             ))}
           </ScrollView>
         </Modal>

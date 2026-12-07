@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 
+import { CallButton } from '@/components/molecules';
 import { ItemList } from '@/components/organisms';
 import { ListTemplate } from '@/components/templates';
 import { listContacts } from '@/db';
@@ -15,7 +16,8 @@ export default function ContactsScreen() {
           id: String(c.id),
           title: c.nombre,
           subtitle: [c.vinculo, c.telefono].filter(Boolean).join(' · '),
-          onPress: () => router.push({ pathname: '/contacto', params: { id: c.id } }),
+          trailing: <CallButton phone={c.telefono} name={c.nombre} />,
+          onPress: () => router.push({ pathname: '/persona', params: { tipo: 'contacto', id: c.id } }),
         }))}
       />
     </ListTemplate>

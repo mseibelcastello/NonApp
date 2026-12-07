@@ -21,6 +21,9 @@ const ICONS = {
   drop: { ios: 'drop.fill', android: 'water_drop', web: 'water_drop' },
   scale: { ios: 'scalemass.fill', android: 'monitor_weight', web: 'monitor_weight' },
   chart: { ios: 'chart.xyaxis.line', android: 'show_chart', web: 'show_chart' },
+  calendar: { ios: 'calendar', android: 'calendar_month', web: 'calendar_month' },
+  phone: { ios: 'phone.fill', android: 'call', web: 'call' },
+  clock: { ios: 'clock', android: 'schedule', web: 'schedule' },
   warning: { ios: 'exclamationmark.triangle.fill', android: 'warning', web: 'warning' },
 } satisfies Record<string, SymbolViewProps['name']>;
 

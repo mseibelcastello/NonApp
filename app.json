@@ -18,7 +18,10 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.nonapp.app"
+      "package": "com.nonapp.app",
+      "permissions": [
+        "android.permission.CALL_PHONE"
+      ]
     },
     "web": {
       "output": "server",

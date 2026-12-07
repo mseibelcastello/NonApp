@@ -6,9 +6,11 @@ import { AppText } from '@/components/atoms';
 import { Card, EmptyState, ListItem } from '@/components/molecules';
 import { FormTemplate } from '@/components/templates';
 import { Spacing } from '@/constants/theme';
-import { getElder, listContacts, listControls, listProfessionals } from '@/db';
+import { getElder, listAppointments, listContacts, listControls, listProfessionals } from '@/db';
+import { formatDay, groupAppointments } from '@/features/appointments/logic';
 import { ControlChart } from '@/features/controls/control-chart';
 import { formatValue, KINDS } from '@/features/controls/logic';
+import { localDateTime } from '@/features/medications/logic';
 import { loadToday } from '@/features/medications/load-today';
 import { describeStatus, loadWithStatus } from '@/features/medications/summary';
 import { useFocusQuery } from '@/hooks/use-focus-query';
@@ -25,6 +27,7 @@ async function load(db: SQLiteDatabase) {
     controls: (
       await Promise.all((['presion', 'glucosa', 'peso'] as const).map(async (t) => (await listControls(db, t)).slice(0, 10)))
     ).filter((list) => list.length > 0),
+    appointments: groupAppointments(await listAppointments(db), localDateTime(new Date())),
     contacts: (await listContacts(db)).length,
     professionals: (await listProfessionals(db)).length,
   };
@@ -50,6 +53,7 @@ export default function HomeScreen() {
 
   const { late, later } = data.takes;
   const next = later[0];
+  const nextVisit = data.appointments.upcoming[0];
 
   return (
     <FormTemplate>
@@ -60,6 +64,21 @@ export default function HomeScreen() {
         subtitle={next ? `Próxima: ${next.hora} · ${next.nombre}` : 'No queda nada para hoy.'}
         onPress={() => router.push('/tomas')}
       />
+      <Card
+        icon="calendar"
+        title="Turnos médicos"
+        subtitle={
+          nextVisit
+            ? `Próximo: ${formatDay(nextVisit.fecha_hora)} ${nextVisit.fecha_hora.slice(11)} · ${nextVisit.profesional}`
+            : 'Sin turnos próximos'
+        }
+        onPress={() => router.push('/turnos')}>
+        {data.appointments.unresolved.length ? (
+          <AppText color="danger">
+            {count(data.appointments.unresolved.length, 'turno sin resultado', 'turnos sin resultado')}
+          </AppText>
+        ) : null}
+      </Card>
       <Card
         icon="vitals"
         title="Controles"

@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 
+import { CallButton } from '@/components/molecules';
 import { ItemList } from '@/components/organisms';
 import { ListTemplate } from '@/components/templates';
 import { listProfessionals } from '@/db';
@@ -15,7 +16,8 @@ export default function ProfessionalsScreen() {
           id: String(p.id),
           title: p.nombre,
           subtitle: [p.especialidad, p.establecimiento_atencion].filter(Boolean).join(' · '),
-          onPress: () => router.push({ pathname: '/profesional', params: { id: p.id } }),
+          trailing: p.telefono ? <CallButton phone={p.telefono} name={p.nombre} /> : undefined,
+          onPress: () => router.push({ pathname: '/persona', params: { tipo: 'profesional', id: p.id } }),
         }))}
       />
     </ListTemplate>

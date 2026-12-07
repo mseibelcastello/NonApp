@@ -2,10 +2,10 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 
 import { AppText, Button } from '@/components/atoms';
-import { ChipGroup, FormField, ObservationField, Section, Select, Steps } from '@/components/molecules';
+import { ChipGroup, DateField, FormField, ObservationField, Section, Select, Steps } from '@/components/molecules';
 import { BarcodeScanner } from '@/components/organisms';
 import { FormTemplate } from '@/components/templates';
-import { maskDate, parseDate } from '@/features/elder/form';
+import { parseDate } from '@/features/elder/form';
 import { findByBarcode, saveMedication, type Medication } from '@/db';
 
 import { intervalOf, localDate, localDateTime, parseAmount, scheduleTimes, toSchedule, WEEK_DAYS } from './logic';
@@ -73,7 +73,7 @@ export function MedicationForm({ medication: m, initialCode, schedules, onSaved 
       if (hours === null) return 'Revisá los horarios.';
       if (schedule.mode === 'interval' && every === null) return 'Revisá cada cuántas horas se toma.';
       if (hours.length > 0 && chosenDays.length === 0) return 'Elegí al menos un día.';
-      if (needsStart && !startDate) return 'Revisá la fecha de inicio (DD/MM/AAAA).';
+      if (needsStart && !startDate) return 'Revisá la fecha de inicio.';
       if (duration === 'days' && !(Number.isInteger(total) && total > 0 && total <= 3650)) {
         return 'Poné cuántos días dura el tratamiento.';
       }
@@ -226,12 +226,7 @@ export function MedicationForm({ medication: m, initialCode, schedules, onSaved 
               <FormField label="Cuántos días" value={length} onChangeText={setLength} keyboardType="number-pad" />
             ) : null}
             {needsStart ? (
-              <FormField
-                label="Empieza (DD/MM/AAAA)"
-                value={start}
-                onChangeText={(text) => setStart(maskDate(text))}
-                keyboardType="number-pad"
-              />
+              <DateField label="Empieza" value={start} onChange={setStart} />
             ) : null}
           </Section>
         </>

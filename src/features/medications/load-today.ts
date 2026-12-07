@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import {
+  listAppointments,
   listControlPlan,
   listControls,
   listPendingTakes,
@@ -39,6 +40,21 @@ async function controlSlots(db: SQLiteDatabase, today: string, day: string) {
   return slots;
 }
 
+/** Un turno médico de hoy. */
+export type VisitSlot = { visit: number; nombre: string; date: string; hora: string; estado: 'dada' | null };
+
+async function visitSlots(db: SQLiteDatabase, today: string): Promise<VisitSlot[]> {
+  return (await listAppointments(db))
+    .filter((a) => a.estado !== 'cancelado' && a.fecha_hora.startsWith(today))
+    .map((a) => ({
+      visit: a.id,
+      nombre: `Turno: ${a.profesional}`,
+      date: today,
+      hora: a.fecha_hora.slice(11),
+      estado: a.estado === 'realizado' ? 'dada' : null,
+    }));
+}
+
 export async function loadToday(db: SQLiteDatabase) {
   const now = new Date();
   const today = localDate(now);
@@ -46,7 +62,8 @@ export async function loadToday(db: SQLiteDatabase) {
     const date = addDays(today, -(i + 1));
     return { date, day: weekDay(new Date(`${date}T12:00`)) };
   });
-  const takes: (Take | ControlSlot)[] = [
+  const takes: (Take | ControlSlot | VisitSlot)[] = [
+    ...(await visitSlots(db, today)),
     ...(await controlSlots(db, today, weekDay(now))),
     ...(await listPendingTakes(db, previous)),
     ...(await listTakesOfDay(db, today, weekDay(now))).map((t) => ({ ...t, date: today })),

@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Button } from '@/components/atoms';
-import { ChipGroup, FormField } from '@/components/molecules';
+import { ChipGroup, FormField, TimeField } from '@/components/molecules';
 import { Radius, Spacing, TouchTarget } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -33,12 +33,7 @@ export function ScheduleField({ value, onChange }: { value: Schedule; onChange: 
       />
       {value.mode === 'interval' ? (
         <>
-          <FormField
-            label="Primera toma (ej. 8 o 0830)"
-            value={value.first}
-            onChangeText={(first) => set({ first })}
-            keyboardType="number-pad"
-          />
+          <TimeField label="Primera vez" value={value.first} onChange={(first) => set({ first })} />
           <ChipGroup
             label="Cada"
             options={INTERVAL_OPTIONS}
@@ -61,12 +56,7 @@ export function ScheduleField({ value, onChange }: { value: Schedule; onChange: 
         </>
       ) : (
         <>
-          <FormField
-            label="Hora (ej. 8 o 2030)"
-            value={value.draft}
-            onChangeText={(draft) => set({ draft })}
-            keyboardType="number-pad"
-          />
+          <TimeField label="Hora" value={value.draft} onChange={(draft) => set({ draft })} />
           <Button
             title="Agregar horario"
             variant="secondary"

@@ -75,6 +75,10 @@ function AccountNavigator({ session }: { session: Session }) {
           <Stack.Screen name="profesionales" options={{ title: 'Profesionales' }} />
           <Stack.Screen name="profesional" options={{ title: 'Profesional' }} />
           <Stack.Screen name="mensaje" options={{ title: 'Mensaje' }} />
+          <Stack.Screen name="persona" options={{ title: 'Contacto' }} />
+          <Stack.Screen name="turnos" options={{ title: 'Turnos médicos' }} />
+          <Stack.Screen name="turno" options={{ title: 'Turno' }} />
+          <Stack.Screen name="editar-turno" options={{ title: 'Turno' }} />
           <Stack.Screen name="copias" options={{ title: 'Copias anteriores' }} />
         </Stack>
       </SyncProvider>

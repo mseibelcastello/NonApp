@@ -3,11 +3,11 @@ import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
 import { AppText, Button } from '@/components/atoms';
-import { FormField, ObservationField } from '@/components/molecules';
+import { DateField, FormField, ObservationField, TimeField } from '@/components/molecules';
 import { Form } from '@/components/organisms';
 import { Spacing } from '@/constants/theme';
 import { deleteControl, saveControl, type Control, type ControlType } from '@/db';
-import { maskDate, parseDate } from '@/features/elder/form';
+import { parseDate } from '@/features/elder/form';
 import { localDateTime, parseTimes } from '@/features/medications/logic';
 
 import { formatValue, formatWhen, KINDS, readControl } from './logic';
@@ -95,18 +95,8 @@ export function ControlForm({ type, control: c, onDone }: ControlFormProps) {
         )}
         {manual ? (
           <>
-            <FormField
-              label="Fecha (DD/MM/AAAA, opcional)"
-              value={date}
-              onChangeText={(text) => setDate(maskDate(text))}
-              keyboardType="number-pad"
-            />
-            <FormField
-              label="Hora (ej. 0830, opcional)"
-              value={time}
-              onChangeText={setTime}
-              keyboardType="number-pad"
-            />
+            <DateField label="Fecha" value={date} onChange={setDate} />
+            <TimeField label="Hora" value={time} onChange={setTime} />
             <Button
               title={c ? 'No cambiar fecha y hora' : 'Usar la fecha y hora actual'}
               variant="secondary"
@@ -121,7 +111,13 @@ export function ControlForm({ type, control: c, onDone }: ControlFormProps) {
             <Button
               title={c ? 'Cambiar fecha y hora' : 'Registrar fecha y hora anterior'}
               variant="secondary"
-              onPress={() => setManual(true)}
+              onPress={() => {
+                // Se parte del momento que tiene el registro, o del actual.
+                const from = c?.fecha_hora ?? localDateTime(new Date());
+                setDate(from.slice(0, 10).split('-').reverse().join('/'));
+                setTime(from.slice(11));
+                setManual(true);
+              }}
             />
           </>
         )}

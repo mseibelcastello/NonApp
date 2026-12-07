@@ -7,7 +7,7 @@ import { EmptyState, ObservationField } from '@/components/molecules';
 import { FormTemplate } from '@/components/templates';
 import { Spacing } from '@/constants/theme';
 import { recordTake, undoTake, type TakeState } from '@/db';
-import { loadToday, type ControlSlot, type Take } from '@/features/medications/load-today';
+import { loadToday, type ControlSlot, type Take, type VisitSlot } from '@/features/medications/load-today';
 import { localDateTime } from '@/features/medications/logic';
 import { TakeItem } from '@/features/medications/take-item';
 import { useFocusQuery } from '@/hooks/use-focus-query';
@@ -46,7 +46,22 @@ export default function TakesScreen() {
       }),
     );
 
-  function renderTake(take: Take | ControlSlot, late: boolean) {
+  function renderTake(take: Take | ControlSlot | VisitSlot, late: boolean) {
+    if ('visit' in take) {
+      const done = take.estado === 'dada';
+      return (
+        <TakeItem
+          key={`visit-${take.visit}`}
+          hour={take.hora}
+          name={take.nombre}
+          dose="Tocá para ver el turno"
+          status={done ? 'Realizado' : undefined}
+          tone={done ? 'done' : late ? 'late' : 'waiting'}
+          onPress={() => router.push({ pathname: '/turno', params: { id: take.visit } })}
+        />
+      );
+    }
+
     if ('control' in take) {
       const done = take.estado === 'dada';
       return (
