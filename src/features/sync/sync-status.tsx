@@ -13,6 +13,7 @@ export function SyncStatus() {
     pending: 'Cambios pendientes de subir',
     conflict: '',
     'other-device': '',
+    demo: 'Modo prueba: los datos no se suben a Drive',
   }[status];
 
   return (
@@ -28,7 +29,9 @@ export function SyncStatus() {
           {error}
         </AppText>
       ) : null}
-      <Button title="Sincronizar ahora" disabled={status === 'syncing'} onPress={syncNow} />
+      {status === 'demo' ? null : (
+        <Button title="Sincronizar ahora" disabled={status === 'syncing'} onPress={syncNow} />
+      )}
     </View>
   );
 }

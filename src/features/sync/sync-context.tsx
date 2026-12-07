@@ -13,6 +13,7 @@ import { AppState } from 'react-native';
 
 import { Button } from '@/components/atoms';
 import { WelcomeTemplate } from '@/components/templates';
+import { isDemoMode } from '@/services/runtime';
 
 import { restoreBackup, synchronize, type Resolution, type SyncResult } from './engine';
 import { loadState } from './state';
@@ -20,7 +21,7 @@ import { loadState } from './state';
 /** Espera tras el último cambio, para juntar varios en una sola subida. */
 const DELAY_MS = 4000;
 
-type Status = 'syncing' | 'synced' | 'pending' | 'conflict' | 'other-device';
+type Status = 'syncing' | 'synced' | 'pending' | 'conflict' | 'other-device' | 'demo';
 
 type SyncValue = {
   status: Status;
@@ -32,7 +33,25 @@ type SyncValue = {
 
 const SyncContext = createContext<SyncValue | null>(null);
 
-export function SyncProvider({ googleId, children }: { googleId: string; children: ReactNode }) {
+type ProviderProps = { googleId: string; children: ReactNode };
+
+export function SyncProvider(props: ProviderProps) {
+  return isDemoMode ? <DemoSyncProvider {...props} /> : <DriveSyncProvider {...props} />;
+}
+
+const DEMO_VALUE: SyncValue = {
+  status: 'demo',
+  syncedAt: null,
+  error: null,
+  syncNow: async () => {},
+  restore: async () => {},
+};
+
+function DemoSyncProvider({ children }: ProviderProps) {
+  return <SyncContext value={DEMO_VALUE}>{children}</SyncContext>;
+}
+
+function DriveSyncProvider({ googleId, children }: ProviderProps) {
   const db = useSQLiteContext();
   const [status, setStatus] = useState<Status>('syncing');
   const [syncedAt, setSyncedAt] = useState<string | null>(null);

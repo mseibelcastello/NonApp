@@ -16,3 +16,11 @@ npm test          # reglas de sincronización
 npx tsc --noEmit
 npx expo lint
 ```
+
+## Modo prueba en Expo Go
+
+```bash
+npx expo start --go
+```
+
+Entra directo, sin inicio de sesión, Google ni Drive. Para probar esas partes hace falta compilar la app.

@@ -9,6 +9,7 @@ import { getElder } from '@/db';
 import { useAuth } from '@/features/auth';
 import type { Elder } from '@/features/elder/form';
 import { SyncStatus } from '@/features/sync';
+import { isDemoMode } from '@/services/runtime';
 
 export default function HomeScreen() {
   const db = useSQLiteContext();
@@ -55,8 +56,12 @@ export default function HomeScreen() {
         </>
       ) : null}
       <SyncStatus />
-      <Button title="Copias anteriores" variant="secondary" onPress={() => router.push('/copias')} />
-      <Button title="Cerrar sesión" variant="secondary" disabled={busy} onPress={signOut} />
+      {isDemoMode ? null : (
+        <Button title="Copias anteriores" variant="secondary" onPress={() => router.push('/copias')} />
+      )}
+      {isDemoMode ? null : (
+        <Button title="Cerrar sesión" variant="secondary" disabled={busy} onPress={signOut} />
+      )}
     </FormTemplate>
   );
 }
