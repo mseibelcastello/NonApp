@@ -47,12 +47,16 @@ export const listMedications = (db: SQLiteDatabase) =>
 
 /** Medicamentos con lo necesario para calcular los avisos (`today` AAAA-MM-DD). */
 export const listMedicationsWithPlan = (db: SQLiteDatabase, today: string) =>
-  db.getAllAsync<Medication & { tomas_por_dia: number; dias_semana: string | null; registradas: number }>(
+  db.getAllAsync<
+    Medication & { tomas_por_dia: number; dias_semana: string | null; registradas: number; horas: string | null }
+  >(
     `SELECT ${COLUMNS},
        (SELECT COUNT(*) FROM horario h WHERE h.medicamento_id = m.id) AS tomas_por_dia,
        (SELECT dias_semana FROM horario h WHERE h.medicamento_id = m.id LIMIT 1) AS dias_semana,
        (SELECT COUNT(*) FROM toma t WHERE t.medicamento_id = m.id AND t.programada_para >= ?
-          AND t.estado IN ('dada','omitida')) AS registradas
+          AND t.estado IN ('dada','omitida')) AS registradas,
+       (SELECT group_concat(hora, ' · ') FROM
+          (SELECT hora FROM horario h WHERE h.medicamento_id = m.id ORDER BY hora)) AS horas
      FROM medicamento m ORDER BY activo DESC, nombre`,
     [today],
   );

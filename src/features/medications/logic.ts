@@ -37,17 +37,29 @@ export function parseTimes(text: string): string[] | null {
   return [...new Set(times)].sort();
 }
 
-/** Dividen al día o son días enteros, para que las horas se repitan igual. */
-export const INTERVALS = [4, 6, 8, 12, 24, 48, 72] as const;
+/** Los que se ofrecen como botón. */
+export const INTERVALS = [4, 6, 8, 12, 24] as const;
+
+/** Tienen que dividir al día o ser días enteros, para que las horas se repitan igual. */
+export const isValidInterval = (hours: number) =>
+  Number.isInteger(hours) && hours > 0 && (24 % hours === 0 || (hours % 24 === 0 && hours <= 24 * 90));
 
 export type Schedule = {
   mode: 'interval' | 'fixed';
   first: string;
   every: number;
+  /** Horas escritas a mano; `null` si se eligió un botón. */
+  custom: string | null;
   fixed: string[];
   /** Hora escrita y todavía sin agregar. */
   draft: string;
 };
+
+/** Cada cuántas horas se toma, o `null` si lo escrito no sirve. */
+export function intervalOf(s: Schedule): number | null {
+  const hours = s.custom === null ? s.every : Number(s.custom);
+  return isValidInterval(hours) ? hours : null;
+}
 
 /** Las horas del día a partir de la primera toma, en el orden en que se dan. */
 export function timesEvery(first: string, every: number): string[] {
@@ -60,7 +72,8 @@ export function scheduleTimes(s: Schedule): string[] | null {
   if (s.mode === 'interval') {
     const first = parseTimes(s.first);
     if (first === null || first.length > 1) return null;
-    return first.length ? timesEvery(first[0], s.every) : [];
+    const every = intervalOf(s);
+    return first.length && every ? timesEvery(first[0], every) : [];
   }
   const draft = parseTimes(s.draft);
   return draft === null ? null : [...new Set([...s.fixed, ...draft])].sort();
@@ -69,14 +82,18 @@ export function scheduleTimes(s: Schedule): string[] | null {
 /** Reconstruye lo elegido a partir de las horas guardadas. */
 export function toSchedule(saved: string[], intervalDays = 1): Schedule {
   const sorted = [...saved].sort();
-  const empty: Schedule = { mode: 'interval', first: '', every: 8, fixed: [], draft: '' };
+  const empty: Schedule = { mode: 'interval', first: '', every: 8, custom: null, fixed: [], draft: '' };
   if (sorted.length === 0) return empty;
-  if (intervalDays > 1) return { ...empty, first: sorted[0], every: intervalDays * 24 };
-  const every = INTERVALS.find((hours) => 24 / hours === sorted.length);
-  if (every) {
+  if (intervalDays > 1) return { ...empty, first: sorted[0], custom: String(intervalDays * 24) };
+  const every = 24 / sorted.length;
+  if (Number.isInteger(every)) {
     // Con un intervalo, la primera es la más temprana desde las 5 de la mañana.
     const first = sorted.find((time) => time >= '05:00') ?? sorted[0];
-    if ([...timesEvery(first, every)].sort().join() === sorted.join()) return { ...empty, first, every };
+    if ([...timesEvery(first, every)].sort().join() === sorted.join()) {
+      const preset = INTERVALS.some((hours) => hours === every);
+      // Dos o más horas sueltas solo cuentan como intervalo si están repartidas parejo.
+      return preset ? { ...empty, first, every } : { ...empty, first, custom: String(every) };
+    }
   }
   return { ...empty, mode: 'fixed', fixed: sorted };
 }
@@ -84,3 +101,20 @@ export function toSchedule(saved: string[], intervalDays = 1): Schedule {
 /** ['08:00', '16:00', '00:00'] → "08:00, 16:00 y 00:00" */
 export const joinTimes = (times: string[]) =>
   times.length < 2 ? (times[0] ?? '') : `${times.slice(0, -1).join(', ')} y ${times.at(-1)}`;
+
+/** Frecuencia en pocas palabras, para la lista. */
+export function describeFrequency(times: string[], intervalDays: number, weekDays: string | null) {
+  if (times.length === 0) return 'sin horarios';
+  const schedule = toSchedule(times, intervalDays);
+  const often = schedule.mode === 'interval' ? `cada ${intervalOf(schedule)} horas` : `${times.length} veces por día`;
+  const days = weekDays?.split(',') ?? [];
+  if (intervalDays > 1 || days.length === WEEK_DAYS.length) return often;
+  return `${often} (${WEEK_DAYS.filter((d) => days.includes(d.value)).map((d) => d.label).join(', ')})`;
+}
+
+/** '1,3,5' → "Lu, Mi, Vi" */
+export function describeDays(weekDays: string) {
+  const days = weekDays.split(',');
+  if (days.length === WEEK_DAYS.length) return 'todos los días';
+  return WEEK_DAYS.filter((d) => days.includes(d.value)).map((d) => d.label).join(', ');
+}

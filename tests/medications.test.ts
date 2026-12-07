@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, test } from 'node:test';
 
 import * as meds from '../src/db/medications.ts';
-import { localDate, parseAmount, parseTimes, scheduleTimes, timesEvery, toSchedule, weekDay } from '../src/features/medications/logic.ts';
+import { describeFrequency, localDate, parseAmount, parseTimes, scheduleTimes, timesEvery, toSchedule, weekDay } from '../src/features/medications/logic.ts';
 
 /** Imita la parte de expo-sqlite que se usa, sobre el SQLite de Node. */
 function openDatabase(): any {
@@ -137,4 +137,22 @@ test('reclama solo lo posterior a la carga y hasta que se registra', async () =>
   assert.deepEqual((await pending()).map((t) => t.hora), ['20:00']);
   await meds.recordTake(db, { ...take('omitida', 2), scheduledFor: '2026-12-01T20:00', reason: 'Olvidada' });
   assert.equal((await pending()).length, 0);
+});
+
+test('describe la frecuencia', () => {
+  const all = '1,2,3,4,5,6,7';
+  assert.equal(describeFrequency(['00:00', '08:00', '16:00'], 1, all), 'cada 8 horas');
+  assert.equal(describeFrequency(['08:00'], 2, all), 'cada 48 horas');
+  assert.equal(describeFrequency(['08:00', '21:00'], 1, all), '2 veces por día');
+  assert.equal(describeFrequency(['08:00'], 1, '1,3'), 'cada 24 horas (Lu, Mi)');
+  assert.equal(describeFrequency([], 1, null), 'sin horarios');
+});
+
+test('intervalo escrito a mano', () => {
+  const every48 = toSchedule(['08:00'], 2);
+  assert.equal(every48.custom, '48');
+  assert.deepEqual(scheduleTimes({ ...every48, first: '9' }), ['09:00']);
+  const every3 = toSchedule(['00:00', '03:00', '06:00', '09:00', '12:00', '15:00', '18:00', '21:00']);
+  assert.equal(every3.custom, '3');
+  assert.equal(describeFrequency(['08:00'], 3, '1,2,3,4,5,6,7'), 'cada 72 horas');
 });

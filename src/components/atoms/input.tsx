@@ -1,4 +1,4 @@
-import { StyleSheet, TextInput, type TextInputProps } from 'react-native';
+import { Platform, StyleSheet, TextInput, type TextInputProps } from 'react-native';
 
 import { FontSize, Radius, Spacing, TouchTarget } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -6,11 +6,13 @@ import { useTheme } from '@/hooks/use-theme';
 export type InputProps = TextInputProps & { invalid?: boolean };
 
 /** Campo de texto. Con `multiline` funciona como área de texto. */
-export function Input({ invalid, multiline, style, ...rest }: InputProps) {
+export function Input({ invalid, multiline, style, keyboardType, ...rest }: InputProps) {
   const theme = useTheme();
   return (
     <TextInput
       multiline={multiline}
+      // El teclado decimal de Android no siempre deja escribir la coma; el de teléfono sí.
+      keyboardType={Platform.OS === 'android' && keyboardType === 'decimal-pad' ? 'phone-pad' : keyboardType}
       placeholderTextColor={theme.textSecondary}
       style={[
         styles.input,

@@ -5,3 +5,5 @@ export * from './list-item';
 export * from './observation-field';
 export * from './select';
 export * from './card';
+export * from './section';
+export * from './steps';

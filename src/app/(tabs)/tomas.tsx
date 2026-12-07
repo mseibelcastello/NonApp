@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -6,7 +7,7 @@ import { EmptyState, ObservationField } from '@/components/molecules';
 import { FormTemplate } from '@/components/templates';
 import { Spacing } from '@/constants/theme';
 import { recordTake, undoTake, type TakeState } from '@/db';
-import { loadToday, type Take } from '@/features/medications/load-today';
+import { loadToday, type ControlSlot, type Take } from '@/features/medications/load-today';
 import { localDateTime } from '@/features/medications/logic';
 import { TakeItem } from '@/features/medications/take-item';
 import { useFocusQuery } from '@/hooks/use-focus-query';
@@ -45,7 +46,24 @@ export default function TakesScreen() {
       }),
     );
 
-  function renderTake(take: Take, late: boolean) {
+  function renderTake(take: Take | ControlSlot, late: boolean) {
+    if ('control' in take) {
+      const done = take.estado === 'dada';
+      return (
+        <TakeItem
+          key={`${take.control}-${take.hora}`}
+          hour={take.hora}
+          name={take.nombre}
+          dose={done ? 'Ver registros' : 'Tocá para registrar'}
+          status={done ? 'Hecho' : undefined}
+          tone={done ? 'done' : late ? 'late' : 'waiting'}
+          onPress={() =>
+            router.push({ pathname: done ? '/registros' : '/control', params: { tipo: take.control } })
+          }
+        />
+      );
+    }
+
     const key = `${take.horario_id}-${take.date}`;
     const isToday = take.date === data!.today;
     // Rojo para lo que no se dio a tiempo: atrasada u omitida.
@@ -88,7 +106,7 @@ export default function TakesScreen() {
   return (
     <FormTemplate>
       {failure || error ? <AppText color="danger">{failure ?? error}</AppText> : null}
-      {data && sections.length === 0 ? <EmptyState message="No hay tomas programadas para hoy." /> : null}
+      {data && sections.length === 0 ? <EmptyState message="No hay nada programado para hoy." /> : null}
       {sections.map((section) => (
         <View key={section.title} style={styles.section}>
           <AppText variant="subtitle">{section.title}</AppText>

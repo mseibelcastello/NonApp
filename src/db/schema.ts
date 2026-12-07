@@ -166,3 +166,20 @@ export const SCHEMA_V3 = `
 ALTER TABLE horario ADD COLUMN creado_en TEXT;
 UPDATE horario SET creado_en = strftime('%Y-%m-%dT%H:%M', 'now', 'localtime');
 `;
+
+// Versión 4: pulsaciones junto con la presión.
+export const SCHEMA_V4 = `
+ALTER TABLE control ADD COLUMN pulso INTEGER CHECK (pulso > 0);
+`;
+
+// Versión 5: controles que hay que hacer periódicamente.
+export const SCHEMA_V5 = `
+CREATE TABLE control_programado (
+  id          INTEGER PRIMARY KEY,
+  anciana_dni INTEGER NOT NULL REFERENCES anciana(dni) ON UPDATE CASCADE,
+  tipo        TEXT NOT NULL CHECK (tipo IN ('presion','glucosa','peso')),
+  hora        TEXT NOT NULL,
+  dias_semana TEXT NOT NULL,
+  UNIQUE (tipo, hora)
+);
+`;

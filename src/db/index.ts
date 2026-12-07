@@ -4,3 +4,4 @@ export * from './snapshot';
 export * from './elder';
 export * from './medications';
 export * from './people';
+export * from './controls';

@@ -6,7 +6,9 @@ import { AppText } from '@/components/atoms';
 import { Card, EmptyState, ListItem } from '@/components/molecules';
 import { FormTemplate } from '@/components/templates';
 import { Spacing } from '@/constants/theme';
-import { getElder, listContacts, listProfessionals } from '@/db';
+import { getElder, listContacts, listControls, listProfessionals } from '@/db';
+import { ControlChart } from '@/features/controls/control-chart';
+import { formatValue, KINDS } from '@/features/controls/logic';
 import { loadToday } from '@/features/medications/load-today';
 import { describeStatus, loadWithStatus } from '@/features/medications/summary';
 import { useFocusQuery } from '@/hooks/use-focus-query';
@@ -19,6 +21,10 @@ async function load(db: SQLiteDatabase) {
     takes: await loadToday(db),
     active: medications.filter((m) => m.activo && m.status?.kind !== 'finished'),
     alerts: medications.filter((m) => m.activo && (m.status?.kind === 'low' || m.status?.kind === 'short')),
+    // Los últimos registros de cada control, para su gráfico.
+    controls: (
+      await Promise.all((['presion', 'glucosa', 'peso'] as const).map(async (t) => (await listControls(db, t)).slice(0, 10)))
+    ).filter((list) => list.length > 0),
     contacts: (await listContacts(db)).length,
     professionals: (await listProfessionals(db)).length,
   };
@@ -50,10 +56,31 @@ export default function HomeScreen() {
       <AppText variant="title">{data.elder.nombre}</AppText>
       <Card
         icon={late.length ? 'warning' : 'takes'}
-        title={late.length ? count(late.length, 'toma atrasada', 'tomas atrasadas') : 'Sin atrasos'}
-        subtitle={next ? `Próxima: ${next.hora} · ${next.nombre}` : 'No quedan tomas para hoy.'}
+        title={late.length ? count(late.length, 'pendiente atrasado', 'pendientes atrasados') : 'Sin atrasos'}
+        subtitle={next ? `Próxima: ${next.hora} · ${next.nombre}` : 'No queda nada para hoy.'}
         onPress={() => router.push('/tomas')}
       />
+      <Card
+        icon="vitals"
+        title="Controles"
+        subtitle={
+          data.controls.length
+            ? data.controls.map(([c]) => `${KINDS[c.tipo].label} ${formatValue(c)}`).join(' · ')
+            : 'Presión, glucosa y peso'
+        }
+        onPress={() => router.push('/controles')}
+      />
+      {data.controls
+        .filter((list) => list.length > 1)
+        .map((list) => (
+          <Card
+            key={list[0].tipo}
+            icon={KINDS[list[0].tipo].icon}
+            title={`Evolución de ${KINDS[list[0].tipo].label.toLowerCase()}`}
+            onPress={() => router.push({ pathname: '/grafico', params: { tipo: list[0].tipo } })}>
+            <ControlChart readings={list} height={120} />
+          </Card>
+        ))}
       <View style={styles.grid}>
         <Card half icon="pill" title="Remedios" subtitle={count(data.active.length, 'activo', 'activos')}
           onPress={() => router.push('/medicamentos')} />

@@ -4,13 +4,17 @@ import { Radius, Spacing, TouchTarget } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { AppText } from './app-text';
+import { Icon, type IconName } from './icon';
 
 export type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
   title: string;
   variant?: 'primary' | 'secondary' | 'danger';
+  /** Para la acción principal de una pantalla: alto y con ícono. */
+  large?: boolean;
+  icon?: IconName;
 };
 
-export function Button({ title, variant = 'primary', disabled, ...rest }: ButtonProps) {
+export function Button({ title, variant = 'primary', disabled, large, icon, ...rest }: ButtonProps) {
   const theme = useTheme();
   const colors = {
     primary: { background: theme.primary, text: 'onPrimary' },
@@ -25,10 +29,12 @@ export function Button({ title, variant = 'primary', disabled, ...rest }: Button
       disabled={disabled}
       style={({ pressed }) => [
         styles.button,
+        large && styles.large,
         { backgroundColor: background, opacity: disabled ? 0.4 : pressed ? 0.75 : 1 },
       ]}
       {...rest}>
-      <AppText color={text} style={styles.label}>
+      {icon ? <Icon name={icon} size={large ? 40 : 24} color={text} /> : null}
+      <AppText variant={large ? 'subtitle' : 'body'} color={text} style={styles.label}>
         {title}
       </AppText>
     </Pressable>
@@ -44,5 +50,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  label: { fontWeight: '600' },
+  label: { fontWeight: '600', textAlign: 'center' },
+  large: { minHeight: 120, gap: Spacing.sm },
 });

@@ -13,6 +13,14 @@ const ICONS = {
   doctor: { ios: 'stethoscope', android: 'stethoscope', web: 'stethoscope' },
   chat: { ios: 'message.fill', android: 'chat', web: 'chat' },
   scan: { ios: 'barcode.viewfinder', android: 'barcode_scanner', web: 'barcode_scanner' },
+  buy: { ios: 'cart.badge.plus', android: 'add_shopping_cart', web: 'add_shopping_cart' },
+  count: { ios: 'number.square', android: 'inventory_2', web: 'inventory_2' },
+  extra: { ios: 'plus.circle', android: 'add_circle', web: 'add_circle' },
+  edit: { ios: 'pencil', android: 'edit', web: 'edit' },
+  vitals: { ios: 'heart.text.square', android: 'monitor_heart', web: 'monitor_heart' },
+  drop: { ios: 'drop.fill', android: 'water_drop', web: 'water_drop' },
+  scale: { ios: 'scalemass.fill', android: 'monitor_weight', web: 'monitor_weight' },
+  chart: { ios: 'chart.xyaxis.line', android: 'show_chart', web: 'show_chart' },
   warning: { ios: 'exclamationmark.triangle.fill', android: 'warning', web: 'warning' },
 } satisfies Record<string, SymbolViewProps['name']>;
 
