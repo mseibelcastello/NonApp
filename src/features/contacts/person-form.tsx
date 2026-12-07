@@ -7,7 +7,9 @@ import { FormField } from '@/components/molecules';
 import { Form } from '@/components/organisms';
 import { FormTemplate } from '@/components/templates';
 
-export type PersonField = { key: string; label: string; required?: boolean; keyboard?: KeyboardTypeOptions };
+import { normalizePhone } from './phone';
+
+export type PersonField = { key: string; label: string; required?: boolean; keyboard?: KeyboardTypeOptions; phone?: boolean };
 
 export type PersonFormProps = {
   fields: readonly PersonField[];
@@ -22,7 +24,16 @@ export function PersonForm({ fields, initial, onSave, onDelete }: PersonFormProp
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const missing = (f: PersonField) => f.required && !values[f.key]?.trim();
+  /** Valor a guardar: `''` si está vacío, `null` si no es válido. */
+  const clean = (f: PersonField) => {
+    const value = values[f.key] ?? '';
+    return f.phone ? normalizePhone(value) : value.trim();
+  };
+  const problem = (f: PersonField) => {
+    const value = clean(f);
+    if (value === null) return 'Poné código de área y número, sin 0 ni 15 (10 dígitos).';
+    return f.required && !value ? 'Este dato es obligatorio.' : undefined;
+  };
 
   async function run(action: () => Promise<unknown>, message: string) {
     setBusy(true);
@@ -37,9 +48,9 @@ export function PersonForm({ fields, initial, onSave, onDelete }: PersonFormProp
 
   function save() {
     setSubmitted(true);
-    if (fields.some(missing)) return;
-    const clean = Object.fromEntries(fields.map((f) => [f.key, values[f.key]?.trim() || null]));
-    run(() => onSave(clean), 'No se pudo guardar.');
+    if (fields.some(problem)) return;
+    const result = Object.fromEntries(fields.map((f) => [f.key, clean(f) || null]));
+    run(() => onSave(result), 'No se pudo guardar.');
   }
 
   const confirmDelete = () =>
@@ -62,7 +73,7 @@ export function PersonForm({ fields, initial, onSave, onDelete }: PersonFormProp
             value={values[f.key] ?? ''}
             onChangeText={(text) => setValues((v) => ({ ...v, [f.key]: text }))}
             keyboardType={f.keyboard}
-            error={submitted && missing(f) ? 'Este dato es obligatorio.' : undefined}
+            error={submitted ? problem(f) : undefined}
           />
         ))}
       </Form>
