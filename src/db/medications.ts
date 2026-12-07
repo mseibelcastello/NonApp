@@ -35,6 +35,8 @@ export type ScheduledTake = {
   hora: string;
   toma_id: number | null;
   estado: TakeState | null;
+  motivo: string | null;
+  creado_en: string | null;
 };
 
 const COLUMNS = `id, nombre, dosis_toma, unidad, codigo_barras, unidades_por_caja, stock_actual,
@@ -107,6 +109,13 @@ export async function saveMedication(
   ];
   await db.withTransactionAsync(async () => {
     let medicationId = id;
+    // Si cambia el calendario, los horarios vuelven a regir desde ahora.
+    const previous = id === null ? null : await getMedication(db, id);
+    const restarted =
+      !!previous &&
+      (previous.activo !== m.activo ||
+        previous.intervalo_dias !== m.intervalo_dias ||
+        (m.intervalo_dias > 1 && previous.fecha_inicio !== m.fecha_inicio));
     if (medicationId === null) {
       const result = await db.runAsync(
         `INSERT INTO medicamento (nombre, dosis_toma, unidad, codigo_barras, unidades_por_caja, stock_minimo,
@@ -133,13 +142,18 @@ export async function saveMedication(
     }
     for (const time of schedule.times) {
       const old = current.find((s) => s.hora === time);
-      if (old) await db.runAsync('UPDATE horario SET dias_semana = ? WHERE id = ?', [days, old.id]);
-      else
-        await db.runAsync('INSERT INTO horario (medicamento_id, hora, dias_semana) VALUES (?, ?, ?)', [
+      if (!old) {
+        await db.runAsync('INSERT INTO horario (medicamento_id, hora, dias_semana, creado_en) VALUES (?, ?, ?, ?)', [
           medicationId,
           time,
           days,
+          now,
         ]);
+        continue;
+      }
+      if (restarted || old.dias_semana !== days) {
+        await db.runAsync('UPDATE horario SET dias_semana = ?, creado_en = ? WHERE id = ?', [days, now, old.id]);
+      }
     }
   });
 }
@@ -148,7 +162,7 @@ export async function saveMedication(
 export const listTakesOfDay = (db: SQLiteDatabase, date: string, day: string) =>
   db.getAllAsync<ScheduledTake>(
     `SELECT h.id AS horario_id, m.id AS medicamento_id, m.nombre, m.dosis_toma, m.unidad, h.hora,
-            t.id AS toma_id, t.estado
+            t.id AS toma_id, t.estado, t.motivo, h.creado_en
      FROM horario h
      JOIN medicamento m ON m.id = h.medicamento_id
      LEFT JOIN toma t ON t.horario_id = h.id AND t.programada_para = ? || 'T' || h.hora
@@ -163,6 +177,19 @@ export const listTakesOfDay = (db: SQLiteDatabase, date: string, day: string) =>
     [date, day, date, date, date],
   );
 
+/** Tomas de días anteriores que quedaron sin dar ni omitir. */
+export async function listPendingTakes(db: SQLiteDatabase, dates: { date: string; day: string }[]) {
+  const pending: (ScheduledTake & { date: string })[] = [];
+  for (const { date, day } of dates) {
+    for (const take of await listTakesOfDay(db, date, day)) {
+      const open = take.estado === null || take.estado === 'pospuesta';
+      // Lo anterior a la carga del horario no se reclama.
+      if (open && take.creado_en && `${date}T${take.hora}` >= take.creado_en) pending.push({ ...take, date });
+    }
+  }
+  return pending;
+}
+
 /** Registra una toma y, si se dio, descuenta el stock. */
 export async function recordTake(
   db: SQLiteDatabase,
@@ -172,6 +199,8 @@ export async function recordTake(
     scheduledFor: string | null;
     state: TakeState;
     amount: number;
+    /** Por qué no se dio. */
+    reason?: string | null;
     note: string | null;
     now: string;
   },
@@ -187,8 +216,8 @@ export async function recordTake(
       if (previous) await db.runAsync('DELETE FROM toma WHERE id = ?', [previous.id]);
     }
     const result = await db.runAsync(
-      `INSERT INTO toma (medicamento_id, horario_id, programada_para, registrada_en, estado, cantidad, observacion)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO toma (medicamento_id, horario_id, programada_para, registrada_en, estado, cantidad, motivo, observacion)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         take.medicationId,
         take.scheduleId,
@@ -196,6 +225,7 @@ export async function recordTake(
         take.now,
         take.state,
         consumes ? take.amount : 0,
+        take.reason ?? null,
         take.note,
       ],
     );

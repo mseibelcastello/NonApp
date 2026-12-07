@@ -43,7 +43,7 @@ const everyDay = ['1', '2', '3', '4', '5', '6', '7'];
 let db: any;
 beforeEach(async () => {
   db = openDatabase();
-  await meds.saveMedication(db, null, medication, { times: ['08:00', '20:00'], days: everyDay }, 10, 'n');
+  await meds.saveMedication(db, null, medication, { times: ['08:00', '20:00'], days: everyDay }, 10, '2026-12-01T10:00');
 });
 const stock = async () => (await meds.getMedication(db, 1))!.stock_actual;
 const takes = () => meds.listTakesOfDay(db, '2026-12-03', '4');
@@ -129,4 +129,12 @@ test('hasta terminar la caja deja de aparecer sin stock', async () => {
 test('lista con los datos para los avisos', async () => {
   const [m] = await meds.listMedicationsWithPlan(db, '2026-12-03');
   assert.deepEqual([m.tomas_por_dia, m.registradas], [2, 0]);
+});
+
+test('reclama solo lo posterior a la carga y hasta que se registra', async () => {
+  const dates = [{ date: '2026-12-01', day: '2' }, { date: '2026-11-30', day: '1' }];
+  const pending = () => meds.listPendingTakes(db, dates);
+  assert.deepEqual((await pending()).map((t) => t.hora), ['20:00']);
+  await meds.recordTake(db, { ...take('omitida', 2), scheduledFor: '2026-12-01T20:00', reason: 'Olvidada' });
+  assert.equal((await pending()).length, 0);
 });

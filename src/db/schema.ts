@@ -160,3 +160,9 @@ export const SCHEMA_V2 = `
 ALTER TABLE medicamento ADD COLUMN intervalo_dias INTEGER NOT NULL DEFAULT 1 CHECK (intervalo_dias >= 1);
 ALTER TABLE medicamento ADD COLUMN hasta_terminar INTEGER NOT NULL DEFAULT 0 CHECK (hasta_terminar IN (0,1));
 `;
+
+// Versión 3: desde cuándo rige cada horario, para saber qué tomas quedaron atrasadas.
+export const SCHEMA_V3 = `
+ALTER TABLE horario ADD COLUMN creado_en TEXT;
+UPDATE horario SET creado_en = strftime('%Y-%m-%dT%H:%M', 'now', 'localtime');
+`;
