@@ -28,7 +28,7 @@ test('normaliza y deja nulos los opcionales vacíos', () => {
 test('la ficha válida entra en la base', () => {
   const source = readFileSync(new URL('../src/db/schema.ts', import.meta.url), 'utf8');
   const db = new DatabaseSync(':memory:');
-  db.exec(source.slice(source.indexOf('`') + 1, source.lastIndexOf('`')));
+  for (const [, sql] of source.matchAll(/`([^`]*)`/g)) db.exec(sql);
   db.exec("INSERT INTO usuario (nombre, email) VALUES ('c', 'c@x')");
   const e = validate(valid).elder!;
   db.prepare(

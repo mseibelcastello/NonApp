@@ -154,3 +154,9 @@ CREATE INDEX idx_control_tipo_fecha ON control(tipo, fecha_hora);
 CREATE INDEX idx_turno_fecha       ON turno(fecha_hora);
 CREATE INDEX idx_sesion_atencion   ON sesion(atencion_id, fecha_hora);
 `;
+
+// Versión 2: tomas cada varios días y tratamientos hasta terminar la caja.
+export const SCHEMA_V2 = `
+ALTER TABLE medicamento ADD COLUMN intervalo_dias INTEGER NOT NULL DEFAULT 1 CHECK (intervalo_dias >= 1);
+ALTER TABLE medicamento ADD COLUMN hasta_terminar INTEGER NOT NULL DEFAULT 0 CHECK (hasta_terminar IN (0,1));
+`;

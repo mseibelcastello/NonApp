@@ -49,6 +49,8 @@ function AccountNavigator({ session }: { session: Session }) {
           <Stack.Screen name="tomas" options={{ title: 'Tomas de hoy' }} />
           <Stack.Screen name="medicamentos" options={{ title: 'Medicamentos' }} />
           <Stack.Screen name="medicamento" options={{ title: 'Medicamento' }} />
+          <Stack.Screen name="editar-medicamento" options={{ title: 'Medicamento' }} />
+          <Stack.Screen name="stock" options={{ title: 'Stock' }} />
           <Stack.Screen name="contactos" options={{ title: 'Contactos' }} />
           <Stack.Screen name="contacto" options={{ title: 'Contacto' }} />
           <Stack.Screen name="profesionales" options={{ title: 'Profesionales' }} />

@@ -4,14 +4,14 @@ import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, test } from 'node:test';
 
 import * as meds from '../src/db/medications.ts';
-import { localDate, parseAmount, parseTimes, weekDay } from '../src/features/medications/logic.ts';
+import { localDate, parseAmount, parseTimes, scheduleTimes, timesEvery, toSchedule, weekDay } from '../src/features/medications/logic.ts';
 
 /** Imita la parte de expo-sqlite que se usa, sobre el SQLite de Node. */
 function openDatabase(): any {
   const source = readFileSync(new URL('../src/db/schema.ts', import.meta.url), 'utf8');
   const db = new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys = ON');
-  db.exec(source.slice(source.indexOf('`') + 1, source.lastIndexOf('`')));
+  for (const [, sql] of source.matchAll(/`([^`]*)`/g)) db.exec(sql);
   db.exec(`INSERT INTO usuario (nombre, email) VALUES ('c', 'c@x');
     INSERT INTO anciana (dni, usuario_id, nombre, fecha_nacimiento, grupo_sanguineo) VALUES (1000000, 1, 'a', '1940-01-01', '0+')`);
   return {
@@ -35,8 +35,9 @@ function openDatabase(): any {
 }
 
 const medication = {
-  nombre: 'Enalapril', dosis_toma: 0.5, unidad: 'comp', unidades_por_caja: 30,
+  nombre: 'Enalapril', dosis_toma: 0.5, unidad: 'comp', codigo_barras: null, unidades_por_caja: 30,
   stock_minimo: 5, activo: 1, observacion: null,
+  fecha_inicio: null as string | null, fecha_fin: null, intervalo_dias: 1, hasta_terminar: 0,
 };
 const everyDay = ['1', '2', '3', '4', '5', '6', '7'];
 let db: any;
@@ -90,4 +91,42 @@ test('editar horarios conserva los que siguen', async () => {
   const list = await takes();
   assert.equal(list.length, 1);
   assert.equal(list[0].estado, 'dada');
+});
+
+test('guarda el código de la caja y lo reconoce', async () => {
+  assert.equal(await meds.findByBarcode(db, '7790000000001'), null);
+  await meds.saveMedication(db, 1, { ...medication, codigo_barras: '7790000000001' }, { times: [], days: [] }, 0, 'n');
+  assert.equal((await meds.findByBarcode(db, '7790000000001'))?.nombre, 'Enalapril');
+});
+
+test('horarios cada tantas horas', () => {
+  assert.deepEqual(timesEvery('08:30', 8), ['08:30', '16:30', '00:30']);
+  assert.deepEqual(timesEvery('09:00', 24), ['09:00']);
+  assert.deepEqual(parseTimes('830'), ['08:30']);
+  assert.deepEqual(parseTimes('2030'), ['20:30']);
+});
+test('reconoce el intervalo de horarios guardados', () => {
+  const every8 = toSchedule(['00:00', '08:00', '16:00']);
+  assert.deepEqual([every8.mode, every8.first, every8.every], ['interval', '08:00', 8]);
+  const fixed = toSchedule(['08:00', '21:00']);
+  assert.equal(fixed.mode, 'fixed');
+  assert.deepEqual(scheduleTimes(fixed), ['08:00', '21:00']);
+  assert.deepEqual(scheduleTimes(toSchedule([])), []);
+});
+
+test('cada 48 horas aparece día por medio', async () => {
+  const every48 = { ...medication, fecha_inicio: '2026-12-03', intervalo_dias: 2 };
+  await meds.saveMedication(db, 1, every48, { times: ['08:00'], days: everyDay }, 0, 'n');
+  assert.equal((await takes()).length, 1);
+  assert.equal((await meds.listTakesOfDay(db, '2026-12-04', '5')).length, 0);
+  assert.equal((await meds.listTakesOfDay(db, '2026-12-05', '6')).length, 1);
+});
+test('hasta terminar la caja deja de aparecer sin stock', async () => {
+  await meds.saveMedication(db, 1, { ...medication, hasta_terminar: 1 }, { times: ['08:00'], days: everyDay }, 0, 'n');
+  await meds.countStock(db, 1, 0, null, 'n');
+  assert.equal((await takes()).length, 0);
+});
+test('lista con los datos para los avisos', async () => {
+  const [m] = await meds.listMedicationsWithPlan(db, '2026-12-03');
+  assert.deepEqual([m.tomas_por_dia, m.registradas], [2, 0]);
 });

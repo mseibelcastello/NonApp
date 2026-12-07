@@ -9,13 +9,19 @@ export type Medication = {
   unidades_por_caja: number | null;
   stock_actual: number;
   stock_minimo: number;
+  fecha_inicio: string | null;
+  fecha_fin: string | null;
+  /** 1 = todos los días, 2 = cada 48 horas. */
+  intervalo_dias: number;
+  hasta_terminar: number;
   activo: number;
   observacion: string | null;
 };
 
 export type MedicationInput = Pick<
   Medication,
-  'nombre' | 'dosis_toma' | 'unidad' | 'unidades_por_caja' | 'stock_minimo' | 'activo' | 'observacion'
+  'nombre' | 'dosis_toma' | 'unidad' | 'codigo_barras' | 'unidades_por_caja' | 'stock_minimo' | 'activo' | 'observacion'
+  | 'fecha_inicio' | 'fecha_fin' | 'intervalo_dias' | 'hasta_terminar'
 >;
 
 export type TakeState = 'dada' | 'pospuesta' | 'omitida' | 'exceso';
@@ -32,10 +38,22 @@ export type ScheduledTake = {
 };
 
 const COLUMNS = `id, nombre, dosis_toma, unidad, codigo_barras, unidades_por_caja, stock_actual,
-  stock_minimo, activo, observacion`;
+  stock_minimo, fecha_inicio, fecha_fin, intervalo_dias, hasta_terminar, activo, observacion`;
 
 export const listMedications = (db: SQLiteDatabase) =>
   db.getAllAsync<Medication>(`SELECT ${COLUMNS} FROM medicamento ORDER BY activo DESC, nombre`);
+
+/** Medicamentos con lo necesario para calcular los avisos (`today` AAAA-MM-DD). */
+export const listMedicationsWithPlan = (db: SQLiteDatabase, today: string) =>
+  db.getAllAsync<Medication & { tomas_por_dia: number; dias_semana: string | null; registradas: number }>(
+    `SELECT ${COLUMNS},
+       (SELECT COUNT(*) FROM horario h WHERE h.medicamento_id = m.id) AS tomas_por_dia,
+       (SELECT dias_semana FROM horario h WHERE h.medicamento_id = m.id LIMIT 1) AS dias_semana,
+       (SELECT COUNT(*) FROM toma t WHERE t.medicamento_id = m.id AND t.programada_para >= ?
+          AND t.estado IN ('dada','omitida')) AS registradas
+     FROM medicamento m ORDER BY activo DESC, nombre`,
+    [today],
+  );
 
 export const getMedication = (db: SQLiteDatabase, id: number) =>
   db.getFirstAsync<Medication>(`SELECT ${COLUMNS} FROM medicamento WHERE id = ?`, [id]);
@@ -61,6 +79,9 @@ const addMovement = (
     [medicationId, takeId, type, amount, now, note],
   );
 
+export const findByBarcode = (db: SQLiteDatabase, code: string) =>
+  db.getFirstAsync<Medication>(`SELECT ${COLUMNS} FROM medicamento WHERE codigo_barras = ?`, [code]);
+
 /** El stock inicial solo se usa al crear: después cambia con movimientos. */
 export async function saveMedication(
   db: SQLiteDatabase,
@@ -70,22 +91,36 @@ export async function saveMedication(
   initialStock: number,
   now: string,
 ) {
-  const fields = [m.nombre, m.dosis_toma, m.unidad, m.unidades_por_caja, m.stock_minimo, m.activo, m.observacion];
+  const fields = [
+    m.nombre,
+    m.dosis_toma,
+    m.unidad,
+    m.codigo_barras,
+    m.unidades_por_caja,
+    m.stock_minimo,
+    m.activo,
+    m.observacion,
+    m.fecha_inicio,
+    m.fecha_fin,
+    m.intervalo_dias,
+    m.hasta_terminar,
+  ];
   await db.withTransactionAsync(async () => {
     let medicationId = id;
     if (medicationId === null) {
       const result = await db.runAsync(
-        `INSERT INTO medicamento (nombre, dosis_toma, unidad, unidades_por_caja, stock_minimo, activo,
-           observacion, anciana_dni)
-         VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT dni FROM anciana LIMIT 1))`,
+        `INSERT INTO medicamento (nombre, dosis_toma, unidad, codigo_barras, unidades_por_caja, stock_minimo,
+           activo, observacion, fecha_inicio, fecha_fin, intervalo_dias, hasta_terminar, anciana_dni)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT dni FROM anciana LIMIT 1))`,
         fields,
       );
       medicationId = result.lastInsertRowId;
       if (initialStock > 0) await addMovement(db, medicationId, 'reposicion', initialStock, now, 'Stock inicial');
     } else {
       await db.runAsync(
-        `UPDATE medicamento SET nombre = ?, dosis_toma = ?, unidad = ?, unidades_por_caja = ?,
-           stock_minimo = ?, activo = ?, observacion = ? WHERE id = ?`,
+        `UPDATE medicamento SET nombre = ?, dosis_toma = ?, unidad = ?, codigo_barras = ?, unidades_por_caja = ?,
+           stock_minimo = ?, activo = ?, observacion = ?,
+           fecha_inicio = ?, fecha_fin = ?, intervalo_dias = ?, hasta_terminar = ? WHERE id = ?`,
         [...fields, medicationId],
       );
     }
@@ -121,8 +156,11 @@ export const listTakesOfDay = (db: SQLiteDatabase, date: string, day: string) =>
        AND instr(h.dias_semana, ?) > 0
        AND (m.fecha_inicio IS NULL OR m.fecha_inicio <= ?)
        AND (m.fecha_fin IS NULL OR m.fecha_fin >= ?)
+       AND (m.intervalo_dias = 1
+            OR CAST(julianday(?) - julianday(m.fecha_inicio) AS INTEGER) % m.intervalo_dias = 0)
+       AND (m.hasta_terminar = 0 OR m.stock_actual > 0 OR t.id IS NOT NULL)
      ORDER BY h.hora, m.nombre`,
-    [date, day, date, date],
+    [date, day, date, date, date],
   );
 
 /** Registra una toma y, si se dio, descuenta el stock. */

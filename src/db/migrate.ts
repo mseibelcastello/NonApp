@@ -1,12 +1,12 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { SCHEMA_V1 } from './schema';
+import { SCHEMA_V1, SCHEMA_V2 } from './schema';
 
 /** Cada cuenta de Google tiene su propia base. */
 export const databaseNameFor = (googleId: string) => `nonapp-${googleId}.db`;
 
 /** Cada posición lleva la base a la versión siguiente. Solo se agregan al final. */
-const MIGRATIONS = [SCHEMA_V1];
+const MIGRATIONS = [SCHEMA_V1, SCHEMA_V2];
 export const LATEST_VERSION = MIGRATIONS.length;
 
 export async function migrate(db: SQLiteDatabase) {

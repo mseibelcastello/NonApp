@@ -1,38 +1,64 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
-import { useCallback, useEffect, useState } from 'react';
+import type { SQLiteDatabase } from 'expo-sqlite';
+import { useCallback } from 'react';
 
+import { AppText, Button } from '@/components/atoms';
 import { EmptyState } from '@/components/molecules';
-import { ScreenTemplate } from '@/components/templates';
-import { getMedication, listSchedules } from '@/db';
-import { MedicationForm } from '@/features/medications/medication-form';
-import { StockPanel } from '@/features/medications/stock-panel';
+import { FormTemplate, ScreenTemplate } from '@/components/templates';
+import { listSchedules } from '@/db';
+import { joinTimes, WEEK_DAYS } from '@/features/medications/logic';
+import { describeStatus, loadWithStatus } from '@/features/medications/summary';
+import { useFocusQuery } from '@/hooks/use-focus-query';
 
-async function load(db: SQLiteDatabase, id: number | null) {
-  if (id === null) return { medication: null, schedules: [] };
-  return { medication: await getMedication(db, id), schedules: await listSchedules(db, id) };
-}
+const date = (iso: string) => iso.split('-').reverse().join('/');
 
+/** Resumen de un medicamento, con las acciones del día a día. */
 export default function MedicationScreen() {
-  const db = useSQLiteContext();
-  const params = useLocalSearchParams<{ id?: string }>();
-  const id = params.id ? Number(params.id) : null;
-  const [data, setData] = useState<Awaited<ReturnType<typeof load>>>();
-  const [error, setError] = useState<string | null>(null);
-
-  const reload = useCallback(
-    () => load(db, id).then(setData).catch((e: Error) => setError(e.message)),
-    [db, id],
+  const id = Number(useLocalSearchParams<{ id: string }>().id);
+  const load = useCallback(
+    async (db: SQLiteDatabase) => ({
+      medication: (await loadWithStatus(db)).find((m) => m.id === id),
+      schedules: await listSchedules(db, id),
+    }),
+    [id],
   );
-  useEffect(() => {
-    reload();
-  }, [reload]);
+  const { data, error } = useFocusQuery(load);
+  const m = data?.medication;
 
-  if (!data) return <ScreenTemplate><EmptyState message={error ?? 'Cargando...'} /></ScreenTemplate>;
+  if (!data || !m) return <ScreenTemplate><EmptyState message={error ?? 'Cargando...'} /></ScreenTemplate>;
+
+  const times = data.schedules.map((s) => s.hora);
+  const days = data.schedules[0]?.dias_semana.split(',') ?? [];
+  const frequency =
+    m.intervalo_dias > 1
+      ? `Cada ${m.intervalo_dias * 24} horas, desde el ${date(m.fecha_inicio!)}`
+      : days.length === WEEK_DAYS.length
+        ? 'Todos los días'
+        : WEEK_DAYS.filter((d) => days.includes(d.value)).map((d) => d.label).join(', ');
+  const duration = m.hasta_terminar ? 'Hasta terminar la caja' : m.fecha_fin ? `Hasta el ${date(m.fecha_fin)}` : null;
+  const warning = describeStatus(m.status);
+  const open = (accion: 'compra' | 'conteo' | 'exceso') => router.push({ pathname: '/stock', params: { id, accion } });
 
   return (
-    <MedicationForm medication={data.medication} schedules={data.schedules} onSaved={() => router.back()}>
-      {data.medication ? <StockPanel medication={data.medication} onChange={reload} /> : null}
-    </MedicationForm>
+    <FormTemplate>
+      <AppText variant="subtitle">{m.nombre}{m.activo ? '' : ' (suspendido)'}</AppText>
+      <AppText>
+        {m.dosis_toma} {m.unidad}
+        {times.length ? ` a las ${joinTimes(times)}` : ', sin horarios'}
+      </AppText>
+      {times.length ? <AppText>{frequency}</AppText> : null}
+      {duration ? <AppText>{duration}</AppText> : null}
+      {m.observacion ? <AppText>{m.observacion}</AppText> : null}
+      <AppText variant="subtitle">Quedan {m.stock_actual} {m.unidad}</AppText>
+      {warning ? <AppText color="danger">{warning}</AppText> : null}
+      <Button title="Cargar una compra" onPress={() => open('compra')} />
+      <Button title="Contar lo que hay" variant="secondary" onPress={() => open('conteo')} />
+      <Button title="Registrar toma en exceso" variant="secondary" onPress={() => open('exceso')} />
+      <Button
+        title="Editar medicamento"
+        variant="secondary"
+        onPress={() => router.push({ pathname: '/editar-medicamento', params: { id } })}
+      />
+    </FormTemplate>
   );
 }
