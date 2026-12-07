@@ -1,23 +1,25 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText } from '@/components/atoms';
+import { AppText, Badge, Button } from '@/components/atoms';
 import { CallButton } from '@/components/molecules';
 import { Radius, Spacing } from '@/constants/theme';
 import type { Appointment } from '@/db';
 import { useTheme } from '@/hooks/use-theme';
 
 import { formatDay } from './logic';
+import { appointmentStatus, MISSED } from './status';
 
 /** Primero cuándo, después con quién y dónde. */
-export function AppointmentItem({ appointment: a, late, onPress }: {
+export function AppointmentItem({ appointment: a, late, onPress, onResult }: {
   appointment: Appointment;
   /** Ya pasó y no se dijo qué ocurrió. */
   late?: boolean;
   onPress: () => void;
+  /** Muestra los botones para decir de un toque si fue. */
+  onResult?: (attended: boolean) => void;
 }) {
   const theme = useTheme();
-  const tone = late || a.estado === 'cancelado' ? 'late' : a.estado === 'realizado' ? 'done' : 'waiting';
-  const status = late ? '¿Qué pasó?' : a.estado === 'pendiente' ? null : a.estado === 'realizado' ? 'Realizado' : 'Cancelado';
+  const { label, tone } = appointmentStatus(a, late);
   return (
     <Pressable
       accessibilityRole="button"
@@ -39,7 +41,14 @@ export function AppointmentItem({ appointment: a, late, onPress }: {
         </View>
         {a.telefono ? <CallButton phone={a.telefono} name={a.profesional} /> : null}
       </View>
-      {status ? <AppText variant="small" color={tone} style={styles.bold}>{status}</AppText> : null}
+      {label ? <Badge label={label} tone={tone} /> : null}
+      {a.resultado?.startsWith(`${MISSED}: `) ? <AppText>Motivo: {a.resultado.slice(MISSED.length + 2)}</AppText> : null}
+      {onResult ? (
+        <>
+          <Button title="Asistió" onPress={() => onResult(true)} />
+          <Button title={MISSED} variant="secondary" onPress={() => onResult(false)} />
+        </>
+      ) : null}
     </Pressable>
   );
 }

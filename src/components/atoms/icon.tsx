@@ -24,6 +24,7 @@ const ICONS = {
   calendar: { ios: 'calendar', android: 'calendar_month', web: 'calendar_month' },
   phone: { ios: 'phone.fill', android: 'call', web: 'call' },
   clock: { ios: 'clock', android: 'schedule', web: 'schedule' },
+  care: { ios: 'figure.walk', android: 'physical_therapy', web: 'physical_therapy' },
   warning: { ios: 'exclamationmark.triangle.fill', android: 'warning', web: 'warning' },
 } satisfies Record<string, SymbolViewProps['name']>;
 

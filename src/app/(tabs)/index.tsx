@@ -6,8 +6,10 @@ import { AppText } from '@/components/atoms';
 import { Card, EmptyState, ListItem } from '@/components/molecules';
 import { FormTemplate } from '@/components/templates';
 import { Spacing } from '@/constants/theme';
-import { getElder, listAppointments, listContacts, listControls, listProfessionals } from '@/db';
+import { getElder, listAppointments, listCare, listContacts, listControls, listProfessionals } from '@/db';
 import { formatDay, groupAppointments } from '@/features/appointments/logic';
+import { loadSessions } from '@/features/care/load-sessions';
+import { progress } from '@/features/care/logic';
 import { ControlChart } from '@/features/controls/control-chart';
 import { formatValue, KINDS } from '@/features/controls/logic';
 import { localDateTime } from '@/features/medications/logic';
@@ -28,6 +30,8 @@ async function load(db: SQLiteDatabase) {
       await Promise.all((['presion', 'glucosa', 'peso'] as const).map(async (t) => (await listControls(db, t)).slice(0, 10)))
     ).filter((list) => list.length > 0),
     appointments: groupAppointments(await listAppointments(db), localDateTime(new Date())),
+    care: await listCare(db),
+    sessions: await loadSessions(db),
     contacts: (await listContacts(db)).length,
     professionals: (await listProfessionals(db)).length,
   };
@@ -54,6 +58,7 @@ export default function HomeScreen() {
   const { late, later } = data.takes;
   const next = later[0];
   const nextVisit = data.appointments.upcoming[0];
+  const unconfirmed = data.appointments.unresolved.length + data.sessions.unresolved.length;
 
   return (
     <FormTemplate>
@@ -66,19 +71,27 @@ export default function HomeScreen() {
       />
       <Card
         icon="calendar"
-        title="Turnos médicos"
+        title="Turnos"
         subtitle={
           nextVisit
             ? `Próximo: ${formatDay(nextVisit.fecha_hora)} ${nextVisit.fecha_hora.slice(11)} · ${nextVisit.profesional}`
             : 'Sin turnos próximos'
         }
         onPress={() => router.push('/turnos')}>
-        {data.appointments.unresolved.length ? (
-          <AppText color="danger">
-            {count(data.appointments.unresolved.length, 'turno sin resultado', 'turnos sin resultado')}
-          </AppText>
+        {unconfirmed ? (
+          <AppText color="danger">{count(unconfirmed, 'turno sin confirmar', 'turnos sin confirmar')}</AppText>
         ) : null}
       </Card>
+      <Card
+        icon="care"
+        title="Atenciones externas"
+        subtitle={
+          data.care.length
+            ? data.care.map((c) => `${c.tipo} ${progress(c.realizadas, c.sesiones_autorizadas).count}`).join(' · ')
+            : 'Kinesiología y otras sesiones'
+        }
+        onPress={() => router.push('/atenciones')}
+      />
       <Card
         icon="vitals"
         title="Controles"

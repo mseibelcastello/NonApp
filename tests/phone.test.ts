@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { formatPhone, normalizePhone } from '../src/features/contacts/phone.ts';
+import { formatLandline, formatPhone, normalizeLandline, normalizePhone } from '../src/features/contacts/phone.ts';
 
 const expected = '5493764123456';
 
@@ -24,4 +24,12 @@ test('formato para editar', () => {
   assert.equal(formatPhone('3764123456'), '+54 9 3764123456');
   assert.equal(formatPhone('595981123456'), '+595981123456');
   assert.equal(formatPhone(null), '+54 9 ');
+});
+test('fijos: agrega 54 sin 9', () => {
+  assert.equal(normalizeLandline('0264 4123456'), '542644123456');
+  assert.equal(normalizeLandline('+54 2644123456'), '542644123456');
+  assert.equal(normalizeLandline('+54 9 2644123456'), '5492644123456');
+  assert.equal(normalizeLandline('+54 '), '');
+  assert.equal(normalizeLandline('+54 41234'), null);
+  assert.equal(formatLandline('2644123456'), '+54 2644123456');
 });

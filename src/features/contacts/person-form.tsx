@@ -7,9 +7,9 @@ import { FormField } from '@/components/molecules';
 import { Form } from '@/components/organisms';
 import { FormTemplate } from '@/components/templates';
 
-import { normalizePhone } from './phone';
+import { normalizeLandline, normalizePhone } from './phone';
 
-export type PersonField = { key: string; label: string; required?: boolean; keyboard?: KeyboardTypeOptions; phone?: boolean };
+export type PersonField = { key: string; label: string; required?: boolean; keyboard?: KeyboardTypeOptions; phone?: boolean; landline?: boolean };
 
 export type PersonFormProps = {
   fields: readonly PersonField[];
@@ -27,6 +27,7 @@ export function PersonForm({ fields, initial, onSave, onDelete }: PersonFormProp
   /** Valor a guardar: `''` si está vacío, `null` si no es válido. */
   const clean = (f: PersonField) => {
     const value = values[f.key] ?? '';
+    if (f.landline) return normalizeLandline(value);
     return f.phone ? normalizePhone(value) : value.trim();
   };
   const problem = (f: PersonField) => {

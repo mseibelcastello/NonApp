@@ -3,10 +3,12 @@ import { useState } from 'react';
 import { Alert } from 'react-native';
 
 import { AppText, Button } from '@/components/atoms';
-import { FormField, Section } from '@/components/molecules';
+import { FormField, ReasonModal, Section } from '@/components/molecules';
 import { setAppointmentState, type Appointment, type AppointmentState } from '@/db';
+import { localDateTime } from '@/features/medications/logic';
 
 import { AppointmentItem } from './appointment-item';
+import { MISSED, missedResult } from './status';
 
 export type AppointmentDetailProps = { appointment: Appointment; onChange: () => void; onEdit: () => void };
 
@@ -14,6 +16,7 @@ export function AppointmentDetail({ appointment: a, onChange, onEdit }: Appointm
   const db = useSQLiteContext();
   const [result, setResult] = useState(a.resultado ?? '');
   const [message, setMessage] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
 
   async function change(state: AppointmentState, text: string | null, done: string) {
     try {
@@ -33,10 +36,14 @@ export function AppointmentDetail({ appointment: a, onChange, onEdit }: Appointm
 
   return (
     <>
-      <AppointmentItem appointment={a} onPress={onEdit} />
+      <AppointmentItem
+        appointment={a}
+        late={a.estado === 'pendiente' && a.fecha_hora < localDateTime(new Date())}
+        onPress={onEdit}
+      />
       {a.observacion ? <AppText>{a.observacion}</AppText> : null}
       {a.estado === 'cancelado' ? null : (
-        <Section title={a.estado === 'realizado' ? 'Resultado' : '¿Ya fue al turno?'}>
+        <Section title={a.estado === 'realizado' ? 'Resultado' : '¿Fue al turno?'}>
           <FormField
             label="Qué dijo (opcional)"
             value={result}
@@ -45,11 +52,23 @@ export function AppointmentDetail({ appointment: a, onChange, onEdit }: Appointm
             multiline
           />
           <Button
-            title={a.estado === 'realizado' ? 'Guardar resultado' : 'Marcar como realizado'}
+            title={a.estado === 'realizado' ? 'Guardar resultado' : 'Asistió'}
             onPress={() => change('realizado', result.trim() || null, 'Guardado.')}
           />
+          {a.estado === 'pendiente' ? (
+            <Button title={MISSED} variant="secondary" onPress={() => setAsking(true)} />
+          ) : null}
         </Section>
       )}
+      {asking ? (
+        <ReasonModal
+          onCancel={() => setAsking(false)}
+          onSave={(reason) => {
+            setAsking(false);
+            change('cancelado', missedResult(reason), 'Anotado.');
+          }}
+        />
+      ) : null}
       {message ? <AppText>{message}</AppText> : null}
       <Button icon="edit" title="Cambiar fecha o profesional" variant="secondary" onPress={onEdit} />
       {a.estado === 'pendiente' ? <Button title="Cancelar turno" variant="danger" onPress={cancel} /> : null}

@@ -1,7 +1,7 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 
-import { AppText } from '@/components/atoms';
+import { AppText, Button } from '@/components/atoms';
 import { DateField, ObservationField, Select, TimeField } from '@/components/molecules';
 import { Form } from '@/components/organisms';
 import { saveAppointment, type Appointment, type Professional } from '@/db';
@@ -14,9 +14,10 @@ export type AppointmentFormProps = {
   /** Ya elegido cuando se agenda desde la tarjeta del profesional. */
   initialProfessional?: string;
   onSaved: () => void;
+  onNewProfessional: () => void;
 };
 
-export function AppointmentForm({ appointment: a, professionals, initialProfessional, onSaved }: AppointmentFormProps) {
+export function AppointmentForm({ appointment: a, professionals, initialProfessional, onSaved, onNewProfessional }: AppointmentFormProps) {
   const db = useSQLiteContext();
   const [professional, setProfessional] = useState(a ? String(a.profesional_id) : (initialProfessional ?? ''));
   const [date, setDate] = useState(a ? a.fecha_hora.slice(0, 10).split('-').reverse().join('/') : '');
@@ -58,6 +59,7 @@ export function AppointmentForm({ appointment: a, professionals, initialProfessi
         selected={professional}
         onSelect={setProfessional}
       />
+      <Button title="Agregar un profesional" variant="secondary" onPress={onNewProfessional} />
       {chosen?.establecimiento_atencion ? (
         <AppText color="textSecondary">Lugar: {chosen.establecimiento_atencion}</AppText>
       ) : null}

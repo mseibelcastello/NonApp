@@ -30,6 +30,7 @@ export default function EditAppointmentScreen() {
           appointment={data.appointment}
           professionals={data.professionals}
           initialProfessional={params.profesional}
+          onNewProfessional={() => router.push('/profesional')}
           // Vuelve a la lista, tanto si es nuevo como si se cambió desde el detalle.
           onSaved={() => router.back()}
         />

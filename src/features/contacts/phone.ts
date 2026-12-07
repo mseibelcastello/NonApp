@@ -29,3 +29,27 @@ export function formatPhone(stored: string | null | undefined): string {
   if (normalized?.startsWith('549')) return DEFAULT_PREFIX + normalized.slice(3);
   return `+${digits}`;
 }
+
+export const COUNTRY_PREFIX = '+54 ';
+
+/**
+ * Como `normalizePhone`, pero para lugares que suelen tener fijo: no agrega el 9.
+ * Quien escriba un celular puede ponerlo y se conserva.
+ */
+export function normalizeLandline(text: string): string | null {
+  const international = text.trim().startsWith('+');
+  let digits = text.replace(/\D/g, '');
+  if (international && !digits.startsWith('54')) {
+    return digits.length >= 8 && digits.length <= 15 ? digits : null;
+  }
+  if (international || digits.length > 10) digits = digits.replace(/^54/, '');
+  digits = digits.replace(/^0/, '');
+  if (digits === '') return '';
+  return /^(\d{10}|9\d{10})$/.test(digits) ? `54${digits}` : null;
+}
+
+export function formatLandline(stored: string | null | undefined): string {
+  if (!stored) return COUNTRY_PREFIX;
+  const normalized = normalizeLandline(stored);
+  return normalized?.startsWith('54') ? COUNTRY_PREFIX + normalized.slice(2) : stored;
+}

@@ -7,7 +7,7 @@ import { EmptyState, ObservationField } from '@/components/molecules';
 import { FormTemplate } from '@/components/templates';
 import { Spacing } from '@/constants/theme';
 import { recordTake, undoTake, type TakeState } from '@/db';
-import { loadToday, type ControlSlot, type Take, type VisitSlot } from '@/features/medications/load-today';
+import { loadToday, type CareSlot, type ControlSlot, type Take, type VisitSlot } from '@/features/medications/load-today';
 import { localDateTime } from '@/features/medications/logic';
 import { TakeItem } from '@/features/medications/take-item';
 import { useFocusQuery } from '@/hooks/use-focus-query';
@@ -46,7 +46,29 @@ export default function TakesScreen() {
       }),
     );
 
-  function renderTake(take: Take | ControlSlot | VisitSlot, late: boolean) {
+  function renderTake(take: Take | ControlSlot | VisitSlot | CareSlot, late: boolean) {
+    if ('care' in take) {
+      const done = take.estado === 'dada';
+      return (
+        <TakeItem
+          key={`care-${take.care}`}
+          // Sin hora fija se ubica al final del día.
+          hour={take.hora === '23:59' && !done ? 'Hoy' : take.hora}
+          name={take.nombre}
+          dose={done ? 'Ver sesiones' : 'Tocá para registrar'}
+          status={take.result}
+          tone={take.result === 'Asistió' ? 'done' : done || late ? 'late' : 'waiting'}
+          onPress={() =>
+            router.push(
+              done
+                ? { pathname: '/atencion', params: { id: take.care } }
+                : { pathname: '/sesion', params: { atencion: take.care } },
+            )
+          }
+        />
+      );
+    }
+
     if ('visit' in take) {
       const done = take.estado === 'dada';
       return (

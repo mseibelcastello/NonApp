@@ -2,13 +2,16 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import {
   listAppointments,
+  listCare,
   listControlPlan,
   listControls,
   listPendingTakes,
+  listSessions,
   listTakesOfDay,
   type ControlType,
   type ScheduledTake,
 } from '@/db';
+import { SESSION_LABELS } from '@/features/care/logic';
 import { doneSlots, KINDS } from '@/features/controls/logic';
 
 import { localDate, localDateTime, weekDay } from './logic';
@@ -55,6 +58,28 @@ async function visitSlots(db: SQLiteDatabase, today: string): Promise<VisitSlot[
     }));
 }
 
+/** Una sesión que toca hoy, o ya registrada hoy. */
+export type CareSlot = { care: number; nombre: string; date: string; hora: string; estado: 'dada' | null; result?: string };
+
+async function careSlots(db: SQLiteDatabase, today: string, day: string) {
+  const slots: CareSlot[] = [];
+  for (const c of await listCare(db)) {
+    const session = (await listSessions(db, c.id)).find((s) => s.fecha_hora.startsWith(today));
+    // Con las sesiones completas no se reclama otra.
+    const complete = c.sesiones_autorizadas !== null && c.realizadas >= c.sesiones_autorizadas;
+    if (!session && (!c.dias_semana?.includes(day) || complete)) continue;
+    slots.push({
+      care: c.id,
+      nombre: c.tipo,
+      date: today,
+      hora: session?.fecha_hora.slice(11) ?? c.hora ?? '23:59',
+      estado: session ? 'dada' : null,
+      result: session ? SESSION_LABELS[session.estado] : undefined,
+    });
+  }
+  return slots;
+}
+
 export async function loadToday(db: SQLiteDatabase) {
   const now = new Date();
   const today = localDate(now);
@@ -62,7 +87,8 @@ export async function loadToday(db: SQLiteDatabase) {
     const date = addDays(today, -(i + 1));
     return { date, day: weekDay(new Date(`${date}T12:00`)) };
   });
-  const takes: (Take | ControlSlot | VisitSlot)[] = [
+  const takes: (Take | ControlSlot | VisitSlot | CareSlot)[] = [
+    ...(await careSlots(db, today, weekDay(now))),
     ...(await visitSlots(db, today)),
     ...(await controlSlots(db, today, weekDay(now))),
     ...(await listPendingTakes(db, previous)),

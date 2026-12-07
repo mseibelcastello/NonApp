@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 
 import { AppText, Button } from '@/components/atoms';
 import { EmptyState } from '@/components/molecules';
@@ -7,6 +7,8 @@ import { FormTemplate } from '@/components/templates';
 import { Radius, Spacing } from '@/constants/theme';
 import { getElder } from '@/db';
 import { useAuth } from '@/features/auth';
+import { addPastSamples } from '@/features/demo/sample';
+import { ReminderSettings } from '@/features/reminders/reminder-settings';
 import { age } from '@/features/elder/age';
 import { SyncStatus } from '@/features/sync';
 import { useFocusQuery } from '@/hooks/use-focus-query';
@@ -16,7 +18,7 @@ import { isDemoMode } from '@/services/runtime';
 export default function ProfileScreen() {
   const theme = useTheme();
   const { busy, signOut } = useAuth();
-  const { data: elder, error } = useFocusQuery(getElder);
+  const { db, data: elder, error } = useFocusQuery(getElder);
 
   if (!elder) return <FormTemplate><EmptyState message={error ?? 'Cargando...'} /></FormTemplate>;
 
@@ -48,7 +50,19 @@ export default function ProfileScreen() {
         ))}
       </View>
       <Button title="Editar datos" onPress={() => router.push('/ficha')} />
+      <ReminderSettings />
       <SyncStatus />
+      {isDemoMode ? (
+        <Button
+          title="Cargar turnos pasados de prueba"
+          variant="secondary"
+          onPress={() =>
+            addPastSamples(db)
+              .then(() => router.push('/turnos'))
+              .catch((e: Error) => Alert.alert('No se pudo cargar', e.message))
+          }
+        />
+      ) : null}
       {isDemoMode ? null : (
         <>
           <Button title="Copias anteriores" variant="secondary" onPress={() => router.push('/copias')} />

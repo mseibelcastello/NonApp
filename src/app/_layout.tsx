@@ -5,6 +5,7 @@ import { useCallback } from 'react';
 import { WelcomeTemplate } from '@/components/templates';
 import { databaseNameFor, migrate, saveUser } from '@/db';
 import { AuthProvider, LoginScreen, useAuth } from '@/features/auth';
+import { Reminders } from '@/features/reminders/reminders';
 import { SyncProvider } from '@/features/sync';
 import type { Session } from '@/services/google-auth';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -58,6 +59,7 @@ function AccountNavigator({ session }: { session: Session }) {
   return (
     <SQLiteProvider databaseName={databaseNameFor(googleId)} options={DATABASE_OPTIONS} onInit={initialize}>
       <SyncProvider googleId={googleId}>
+        <Reminders />
         <Stack>
           <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Inicio' }} />
           <Stack.Screen name="ficha" options={{ title: 'Ficha' }} />
@@ -75,8 +77,15 @@ function AccountNavigator({ session }: { session: Session }) {
           <Stack.Screen name="profesionales" options={{ title: 'Profesionales' }} />
           <Stack.Screen name="profesional" options={{ title: 'Profesional' }} />
           <Stack.Screen name="mensaje" options={{ title: 'Mensaje' }} />
+          <Stack.Screen name="atenciones" options={{ title: 'Atenciones externas' }} />
+          <Stack.Screen name="atencion" options={{ title: 'Atención' }} />
+          <Stack.Screen name="editar-atencion" options={{ title: 'Atención' }} />
+          <Stack.Screen name="sesion" options={{ title: 'Sesión' }} />
+          <Stack.Screen name="centros" options={{ title: 'Centros' }} />
+          <Stack.Screen name="centro" options={{ title: 'Centro' }} />
+          <Stack.Screen name="sesion-turno" options={{ title: 'Turno' }} />
           <Stack.Screen name="persona" options={{ title: 'Contacto' }} />
-          <Stack.Screen name="turnos" options={{ title: 'Turnos médicos' }} />
+          <Stack.Screen name="turnos" options={{ title: 'Turnos' }} />
           <Stack.Screen name="turno" options={{ title: 'Turno' }} />
           <Stack.Screen name="editar-turno" options={{ title: 'Turno' }} />
           <Stack.Screen name="copias" options={{ title: 'Copias anteriores' }} />

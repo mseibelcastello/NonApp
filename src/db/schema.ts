@@ -183,3 +183,47 @@ CREATE TABLE control_programado (
   UNIQUE (tipo, hora)
 );
 `;
+
+// Versión 6: las atenciones externas son en un centro, no con un profesional.
+// La tabla de sesiones se rehace junto con la de atenciones para no romper la clave foránea.
+export const SCHEMA_V6 = `
+CREATE TABLE centro (
+  id          INTEGER PRIMARY KEY,
+  anciana_dni INTEGER NOT NULL REFERENCES anciana(dni) ON UPDATE CASCADE,
+  nombre      TEXT NOT NULL,
+  direccion   TEXT,
+  telefono    TEXT
+);
+INSERT INTO centro (id, anciana_dni, nombre, telefono)
+  SELECT id, anciana_dni, COALESCE(establecimiento_atencion, nombre), telefono FROM profesional
+  WHERE id IN (SELECT profesional_id FROM atencion);
+
+CREATE TABLE atencion_nueva (
+  id                   INTEGER PRIMARY KEY,
+  anciana_dni          INTEGER NOT NULL REFERENCES anciana(dni) ON UPDATE CASCADE,
+  centro_id            INTEGER NOT NULL REFERENCES centro(id),
+  tipo                 TEXT NOT NULL,
+  dias_semana          TEXT,
+  hora                 TEXT,
+  sesiones_autorizadas INTEGER CHECK (sesiones_autorizadas >= 0),
+  observacion          TEXT,
+  creado_en            TEXT
+);
+INSERT INTO atencion_nueva
+  SELECT id, anciana_dni, profesional_id, tipo, dias_semana, hora, sesiones_autorizadas, observacion,
+         strftime('%Y-%m-%dT%H:%M', 'now', 'localtime') FROM atencion;
+CREATE TABLE sesion_nueva (
+  id          INTEGER PRIMARY KEY,
+  atencion_id INTEGER NOT NULL REFERENCES atencion_nueva(id),
+  fecha_hora  TEXT NOT NULL,
+  estado      TEXT NOT NULL DEFAULT 'programada'
+              CHECK (estado IN ('programada','realizada','cancelada','ausente')),
+  observacion TEXT
+);
+INSERT INTO sesion_nueva SELECT id, atencion_id, fecha_hora, estado, observacion FROM sesion;
+DROP TABLE sesion;
+DROP TABLE atencion;
+ALTER TABLE atencion_nueva RENAME TO atencion;
+ALTER TABLE sesion_nueva RENAME TO sesion;
+CREATE INDEX idx_sesion_atencion ON sesion(atencion_id, fecha_hora);
+`;

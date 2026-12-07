@@ -6,3 +6,5 @@ export * from './medications';
 export * from './people';
 export * from './controls';
 export * from './appointments';
+export * from './care';
+export * from './centers';
